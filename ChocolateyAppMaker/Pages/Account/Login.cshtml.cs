@@ -6,7 +6,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ChocolateyAppMaker.Pages.Account
 {
-    [AllowAnonymous] // Разрешаем доступ всем (иначе цикл редиректов)
+    [AllowAnonymous]
     public class LoginModel : PageModel
     {
         private readonly SignInManager<IdentityUser> _signInManager;
@@ -20,6 +20,7 @@ namespace ChocolateyAppMaker.Pages.Account
         public InputModel Input { get; set; } = new();
 
         public string? ReturnUrl { get; set; }
+        public bool HasAuthentik { get; set; }
 
         public class InputModel
         {
@@ -31,28 +32,56 @@ namespace ChocolateyAppMaker.Pages.Account
             public string Password { get; set; } = "";
         }
 
-        public void OnGet(string? returnUrl = null)
+        public async Task OnGetAsync(string? returnUrl = null, string? remoteError = null)
         {
             ReturnUrl = returnUrl;
+            await LoadExternalSchemesAsync();
+
+            if (!string.IsNullOrEmpty(remoteError))
+            {
+                ModelState.AddModelError(string.Empty, $"Ошибка Authentik: {remoteError}");
+            }
         }
 
         public async Task<IActionResult> OnPostAsync(string? returnUrl = null)
         {
             returnUrl ??= Url.Content("~/");
+            ReturnUrl = returnUrl;
+            await LoadExternalSchemesAsync();
 
             if (ModelState.IsValid)
             {
-                var result = await _signInManager.PasswordSignInAsync(Input.UserName, Input.Password, true, lockoutOnFailure: false);
+                var result = await _signInManager.PasswordSignInAsync(
+                    Input.UserName, Input.Password, true, lockoutOnFailure: false);
 
                 if (result.Succeeded)
                 {
                     return LocalRedirect(returnUrl);
                 }
 
+                if (result.IsLockedOut)
+                {
+                    ModelState.AddModelError(string.Empty, "Учетная запись заблокирована.");
+                    return Page();
+                }
+
                 ModelState.AddModelError(string.Empty, "Неверный логин или пароль.");
             }
 
             return Page();
+        }
+
+        public IActionResult OnPostExternalLogin(string? returnUrl = null)
+        {
+            var redirectUrl = Url.Page("/Account/ExternalLogin", pageHandler: "Callback", values: new { returnUrl });
+            var properties = _signInManager.ConfigureExternalAuthenticationProperties("Authentik", redirectUrl);
+            return new ChallengeResult("Authentik", properties);
+        }
+
+        private async Task LoadExternalSchemesAsync()
+        {
+            var schemes = await _signInManager.GetExternalAuthenticationSchemesAsync();
+            HasAuthentik = schemes.Any(s => s.Name == "Authentik");
         }
     }
 }

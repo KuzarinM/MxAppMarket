@@ -7,15 +7,25 @@
 <div class="space-y-6">
     <div class="flex justify-between items-center border-b border-zinc-800 pb-4">
         <h2 class="text-xl font-bold text-emerald-500 tracking-widest"><i class="bi bi-people-fill"></i> USERS</h2>
-        <button onclick="openModal('createModal')" class="bg-emerald-900/20 text-emerald-400 border border-emerald-500/50 px-4 py-2 rounded text-xs font-bold uppercase hover:bg-emerald-500 hover:text-black transition">
-            [ ADD_USER ]
-        </button>
+        <div class="flex gap-2">
+            <a asp-page="/Admin/AuthentikLinks" class="bg-zinc-900 text-sky-400 border border-sky-500/40 px-4 py-2 rounded text-xs font-bold uppercase hover:bg-sky-500 hover:text-black transition">
+                [ SSO_LINKS ]
+            </a>
+            <button onclick="openModal('createModal')" class="bg-emerald-900/20 text-emerald-400 border border-emerald-500/50 px-4 py-2 rounded text-xs font-bold uppercase hover:bg-emerald-500 hover:text-black transition">
+                [ ADD_USER ]
+            </button>
+        </div>
     </div>
-
     @if (TempData["Message"] != null)
     {
         <div class="bg-emerald-900/10 border border-emerald-500/30 text-emerald-400 px-4 py-3 rounded text-xs">
             > @TempData["Message"]
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="bg-red-900/10 border border-red-500/30 text-red-400 px-4 py-3 rounded text-xs">
+            > @TempData["Error"]
         </div>
     }
 

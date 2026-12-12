@@ -21,7 +21,7 @@ namespace ChocolateyAppMaker.Services.Implementations
         private readonly IScanManager _scanManager;
 
         // Поддерживаемые расширения файлов
-        private readonly string[] _extensions = { ".exe", ".msi", ".zip", ".7z", ".rar" };
+        private readonly string[] _extensions = { ".exe", ".msi", ".zip", ".7z", ".rar", ".tar" };
 
         public ScannerService(
             IChocoMetadataService metadataService,

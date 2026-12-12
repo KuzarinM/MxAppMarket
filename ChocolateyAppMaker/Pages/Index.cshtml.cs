@@ -1,15 +1,13 @@
-using ChocolateyAppMaker.Data;
 using ChocolateyAppMaker.Models.DB;
 using ChocolateyAppMaker.Models.Dtos;
 using ChocolateyAppMaker.Repositories.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.EntityFrameworkCore;
 
 namespace ChocolateyAppMaker.Pages
 {
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     public class IndexModel : PageModel
     {
         private readonly IProfileRepository _profileRepository;
@@ -24,20 +22,14 @@ namespace ChocolateyAppMaker.Pages
         [BindProperty(SupportsGet = true)]
         public int P { get; set; } = 1;
 
-        // 1. Добавляем свойство для поиска
         [BindProperty(SupportsGet = true)]
         public string? SearchTerm { get; set; }
 
         public async Task<IActionResult> OnGetAsync()
         {
-            if (!User.IsInRole("Admin")) return RedirectToPage("/Store/Index");
-
             if (P < 1) P = 1;
             int pageSize = 20;
-
-            // 2. Передаем SearchTerm в метод репозитория
             Profiles = await _profileRepository.GetAdminProfilesAsync(P, pageSize, SearchTerm);
-
             return Page();
         }
     }

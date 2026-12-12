@@ -1,0 +1,187 @@
+﻿@page
+@model ChocolateyAppMaker.Pages.Admin.AuthentikLinksModel
+@{
+    ViewData["Title"] = "SSO_BINDINGS";
+    var unlinkedUsers = Model.Users.Where(u => string.IsNullOrEmpty(u.AuthentikSub)).ToList();
+}
+
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-zinc-800 pb-4">
+        <div>
+            <h2 class="text-xl font-bold text-emerald-500 tracking-widest flex items-center gap-2">
+                <i class="bi bi-key-fill"></i> AUTHENTIK_SSO_LINKS
+            </h2>
+            <p class="text-[10px] text-zinc-500 font-mono mt-1">
+                Управление привязками AspNetUserLogins (Provider = Authentik, ProviderKey = sub)
+            </p>
+        </div>
+        <a asp-page="/Admin/Users" class="text-xs border border-zinc-700 text-zinc-300 hover:border-emerald-500 hover:text-emerald-400 px-3 py-2 rounded transition font-mono">
+            ← [ USERS ]
+        </a>
+    </div>
+
+    @if (TempData["Message"] != null)
+    {
+        <div class="bg-emerald-900/10 border border-emerald-500/30 text-emerald-400 px-4 py-3 rounded text-xs font-mono">
+            > @TempData["Message"]
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="bg-red-900/10 border border-red-500/30 text-red-400 px-4 py-3 rounded text-xs font-mono">
+            > @TempData["Error"]
+        </div>
+    }
+
+    <div class="bg-zinc-900 border border-zinc-800 rounded overflow-x-auto">
+        <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-zinc-950 text-zinc-500 uppercase border-b border-zinc-800">
+                <tr>
+                    <th class="p-4">Id</th>
+                    <th class="p-4">UserName</th>
+                    <th class="p-4">Email</th>
+                    <th class="p-4">Authentik ProviderKey (sub)</th>
+                    <th class="p-4 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-800">
+                @foreach (var u in Model.Users)
+                {
+                    <tr class="hover:bg-zinc-800/40 transition">
+                        <td class="p-4 text-[10px] text-zinc-500 max-w-[180px] truncate" title="@u.Id">@u.Id</td>
+                        <td class="p-4">
+                            <div class="font-bold text-zinc-200">@u.UserName</div>
+                            <div class="flex gap-1 mt-1">
+                                @if (u.IsAdmin)
+                                {
+                                    <span class="text-[9px] text-emerald-500 border border-emerald-500/30 px-1 rounded bg-emerald-900/10">ADMIN</span>
+                                }
+                                @if (!u.HasPassword)
+                                {
+                                    <span class="text-[9px] text-amber-400 border border-amber-500/30 px-1 rounded bg-amber-900/10">NO_PWD</span>
+                                }
+                            </div>
+                        </td>
+                        <td class="p-4 text-zinc-400">@(u.Email ?? "-")</td>
+                        <td class="p-4">
+                            @if (!string.IsNullOrEmpty(u.AuthentikSub))
+                            {
+                                <span class="text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 px-2 py-1 rounded text-[11px]">
+                                    @u.AuthentikSub
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="text-zinc-600 italic">— не привязан —</span>
+                            }
+                        </td>
+                        <td class="p-4 text-right whitespace-nowrap space-x-2">
+                            @if (string.IsNullOrEmpty(u.AuthentikSub))
+                            {
+                                <button type="button"
+                                        onclick="openBindModal('@u.Id', '@u.UserName')"
+                                        class="text-emerald-400 hover:text-emerald-300 border border-emerald-500/30 px-2 py-1 rounded bg-zinc-950">
+                                    [ПРИВЯЗАТЬ]
+                                </button>
+                            }
+                            else
+                            {
+                                @if (unlinkedUsers.Any())
+                                {
+                                    <button type="button"
+                                            onclick="openTransferModal('@u.Id', '@u.UserName', '@u.AuthentikSub')"
+                                            class="text-sky-400 hover:text-sky-300 border border-sky-500/30 px-2 py-1 rounded bg-zinc-950">
+                                        [ПЕРЕНЕСТИ]
+                                    </button>
+                                }
+                                <form method="post" asp-page-handler="Unbind" class="inline" onsubmit="return confirm('Отвязать Authentik от @u.UserName?');">
+                                    <input type="hidden" name="userId" value="@u.Id" />
+                                    <button type="submit" class="text-red-400 hover:text-red-300 border border-red-500/30 px-2 py-1 rounded bg-zinc-950">
+                                        [ОТВЯЗАТЬ]
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- BIND MODAL -->
+<div id="bindModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/80 backdrop-blur-sm">
+    <div class="bg-zinc-900 border border-emerald-500/30 w-full max-w-md p-6 rounded">
+        <h3 class="text-emerald-500 font-bold mb-4 border-b border-zinc-800 pb-2 text-sm">
+            BIND_AUTHENTIK: <span id="bindUserName" class="text-white"></span>
+        </h3>
+        <form method="post" asp-page-handler="Bind" class="space-y-4">
+            <input type="hidden" name="userId" id="bindUserId" />
+            <div>
+                <label class="block text-zinc-500 text-[10px] uppercase mb-1">Authentik sub (ProviderKey)</label>
+                <input type="text" name="sub" required class="w-full bg-zinc-950 border border-zinc-700 text-zinc-200 px-3 py-2 text-xs font-mono focus:border-emerald-500 focus:ring-0" placeholder="например: 8f14e45fceea167a5a36dedd4bea2543" />
+            </div>
+            <div class="flex justify-end gap-3 mt-6">
+                <button type="button" onclick="closeModal('bindModal')" class="text-zinc-500 text-xs hover:text-zinc-300">CANCEL</button>
+                <button type="submit" class="bg-emerald-900/20 text-emerald-400 border border-emerald-500/50 px-4 py-2 rounded text-xs font-bold uppercase hover:bg-emerald-500 hover:text-black">
+                    BIND
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- TRANSFER MODAL -->
+<div id="transferModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/80 backdrop-blur-sm">
+    <div class="bg-zinc-900 border border-sky-500/30 w-full max-w-md p-6 rounded">
+        <h3 class="text-sky-400 font-bold mb-4 border-b border-zinc-800 pb-2 text-sm">
+            TRANSFER_SUB
+        </h3>
+        <form method="post" asp-page-handler="Transfer" class="space-y-4">
+            <input type="hidden" name="sourceUserId" id="transferSourceId" />
+            <div class="bg-zinc-950 border border-zinc-800 p-3 rounded text-xs font-mono space-y-1">
+                <div><span class="text-zinc-500">От:</span> <span id="transferSourceName" class="text-zinc-200 font-bold"></span></div>
+                <div><span class="text-zinc-500">sub:</span> <span id="transferSubValue" class="text-emerald-400 break-all"></span></div>
+            </div>
+            <div>
+                <label class="block text-zinc-500 text-[10px] uppercase mb-1">Перенести пользователю (без привязки)</label>
+                <select name="targetUserId" required class="w-full bg-zinc-950 border border-zinc-700 text-zinc-200 px-3 py-2 text-xs font-mono focus:border-sky-500 focus:ring-0">
+                    @foreach (var candidate in unlinkedUsers)
+                    {
+                        <option value="@candidate.Id">@candidate.UserName (@(candidate.Email ?? "no-email"))</option>
+                    }
+                </select>
+            </div>
+            <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer">
+                <input type="checkbox" name="deleteSourceAccount" value="true" class="bg-zinc-950 border-zinc-700 text-red-500 rounded focus:ring-0" />
+                <span>Удалить исходный пустой аккаунт (если нет пароля и роли Admin)</span>
+            </label>
+            <div class="flex justify-end gap-3 mt-6">
+                <button type="button" onclick="closeModal('transferModal')" class="text-zinc-500 text-xs hover:text-zinc-300">CANCEL</button>
+                <button type="submit" class="bg-sky-900/20 text-sky-400 border border-sky-500/50 px-4 py-2 rounded text-xs font-bold uppercase hover:bg-sky-500 hover:text-black">
+                    TRANSFER
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function openBindModal(userId, userName) {
+            document.getElementById('bindUserId').value = userId;
+            document.getElementById('bindUserName').innerText = userName;
+            openModal('bindModal');
+        }
+
+        function openTransferModal(sourceId, sourceName, sub) {
+            document.getElementById('transferSourceId').value = sourceId;
+            document.getElementById('transferSourceName').innerText = sourceName;
+            document.getElementById('transferSubValue').innerText = sub;
+            openModal('transferModal');
+        }
+    </script>
+}
