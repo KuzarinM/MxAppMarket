@@ -13,7 +13,7 @@ env:
 
   # 2. Путь к Dockerfile (если он в подпапке проекта, например ./src/DropApp/Dockerfile — укажи его здесь,
   #    при этом контекст сборки всё равно останется в корне решения '.')
-  DOCKERFILE_PATH: "./Dockerfile"
+  DOCKERFILE_PATH: "./ChocolateyAppMaker/Dockerfile"
 
 jobs:
   build-and-deploy:
